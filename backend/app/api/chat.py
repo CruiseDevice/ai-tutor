@@ -49,7 +49,8 @@ async def send_message(
             conversation_id=message_data.conversation_id,
             document_id=message_data.document_id,
             model=message_data.model or settings.DEFAULT_CHAT_MODEL,
-            use_agent=message_data.use_agent or False
+            use_agent=message_data.use_agent or False,
+            provider_hint=message_data.provider
         )
 
         return ChatResponse(**result)
@@ -115,7 +116,8 @@ async def send_message_stream(
                         content=message_data.content,
                         conversation_id=message_data.conversation_id,
                         document_id=message_data.document_id,
-                        model=message_data.model or settings.DEFAULT_CHAT_MODEL
+                        model=message_data.model or settings.DEFAULT_CHAT_MODEL,
+                        provider_hint=message_data.provider
                     ):
                         yield chunk
                 else:
@@ -126,7 +128,8 @@ async def send_message_stream(
                         content=message_data.content,
                         conversation_id=message_data.conversation_id,
                         document_id=message_data.document_id,
-                        model=message_data.model or settings.DEFAULT_CHAT_MODEL
+                        model=message_data.model or settings.DEFAULT_CHAT_MODEL,
+                        provider_hint=message_data.provider
                     ):
                         yield chunk
             except Exception as e:

@@ -95,9 +95,27 @@ export const documentApi = {
   },
 };
 
+export interface AvailableModel {
+  id: string;
+  provider: string;
+}
+
+export interface ModelList {
+  models: AvailableModel[];
+  errors: Record<string, string>;
+}
+
 // Chat API calls
 export const chatApi = {
-  async sendMessage(conversationId: string, documentId: string, content: string, model?: string, useAgent?: boolean) {
+  async listModels(): Promise<ModelList> {
+    const response = await apiRequest('/api/models');
+    if (!response.ok) {
+      throw new Error('Failed to load models');
+    }
+    return response.json();
+  },
+
+  async sendMessage(conversationId: string, documentId: string, content: string, model?: string, useAgent?: boolean, provider?: string) {
     return apiRequest('/api/chat', {
       method: 'POST',
       body: JSON.stringify({
@@ -105,6 +123,7 @@ export const chatApi = {
         document_id: documentId,
         content,
         model: model || 'gpt-5.1',
+        provider,
         use_agent: useAgent ?? true
       }),
     });
@@ -115,6 +134,7 @@ export const chatApi = {
     documentId: string,
     content: string,
     model: string,
+    provider: string | undefined,
     useAgent: boolean,
     onChunk: (chunk: string) => void,
     onStep: (step: { node: string; data: Record<string, unknown> }) => void,
@@ -135,6 +155,7 @@ export const chatApi = {
           document_id: documentId,
           content,
           model: model || 'gpt-5.1',
+          provider,
           use_agent: useAgent
         }),
       });
