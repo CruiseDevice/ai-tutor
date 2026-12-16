@@ -40,7 +40,7 @@ class User(Base):
     # CHECK constraint enforces the allowed Python enum values.
     __table_args__ = (
         CheckConstraint(
-            f"role IN ({', '.join(repr(e.value) for e in UserRole)}",
+            f"role IN ({', '.join(repr(e.value) for e in UserRole)})",
             name="ck_users_role_allowed",
         ),
     )

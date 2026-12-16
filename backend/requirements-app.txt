@@ -8,7 +8,8 @@ pydantic
 pydantic-settings
 
 # Database
-sqlalchemy
+# 2.1+ routes postgresql:// URLs to psycopg 3, which is not installed here
+sqlalchemy<2.1
 psycopg2-binary
 pgvector
 alembic
