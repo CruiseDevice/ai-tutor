@@ -47,8 +47,8 @@ class AuthService:
     @staticmethod
     def create_session(db: Session, user_id: str) -> tuple[DBSession, str]:
         """Create a new session for a user and return session and JWT token."""
-        # Generate JWT token
-        token = create_access_token(data={"sub": user_id})
+        # jti keeps same-second tokens unique; sessions.token has a unique index.
+        token = create_access_token(data={"sub": user_id, "jti": str(uuid.uuid4())})
 
         # Create session in database
         session = DBSession(

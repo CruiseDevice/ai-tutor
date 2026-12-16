@@ -6,6 +6,7 @@ prefer the @limiter.limit() decorator; this dependency remains for endpoints
 that need a dynamic or programmatic check.
 """
 from fastapi import Request, HTTPException, status
+from limits import RateLimitItemPerMinute
 from .rate_limiting import get_client_ip
 from ..config import settings
 
@@ -24,18 +25,23 @@ async def check_rate_limit(request: Request, limit_per_minute: int = None):
     if not settings.RATE_LIMIT_ENABLED:
         return
 
+    rate_limit = limit_per_minute or settings.RATE_LIMIT_PER_MINUTE
+
     limiter = getattr(request.app.state, "limiter", None)
     if limiter is not None:
-        # Delegate to slowapi. It will raise RateLimitExceeded on violation,
-        # which is mapped to a 429 by the global exception handler.
-        await limiter._check_limits(request)
+        # Uses the app limiter's shared storage, so the limit holds across workers.
+        limit = RateLimitItemPerMinute(rate_limit)
+        if not limiter.limiter.hit(limit, get_client_ip(request)):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded. Please try again later.",
+            )
         return
 
     # Fallback: simple in-memory sliding window (per-process only).
     from collections import defaultdict, deque
     from time import time
 
-    rate_limit = limit_per_minute or settings.RATE_LIMIT_PER_MINUTE
     client_ip = get_client_ip(request)
 
     if not hasattr(check_rate_limit, "_store"):

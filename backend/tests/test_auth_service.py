@@ -96,6 +96,25 @@ def _make_session(user_id, token="tok-1"):
     return sess
 
 
+def test_create_session_tokens_differ_within_the_same_second(monkeypatch):
+    """Two sessions for one user created in the same second must not share a token."""
+    from datetime import datetime as real_datetime
+    from app.core import security
+
+    class FrozenDatetime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return real_datetime(2026, 1, 1, 12, 0, 0, tzinfo=tz)
+
+    monkeypatch.setattr(security, "datetime", FrozenDatetime)
+    db = FakeDBSession()
+
+    _, first = AuthService.create_session(db, "user-1")
+    _, second = AuthService.create_session(db, "user-1")
+
+    assert first != second
+
+
 def test_delete_session_removes_matching_token():
     user = _make_user()
     session = _make_session(user.id, token="valid-token")
