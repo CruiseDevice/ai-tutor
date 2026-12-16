@@ -26,6 +26,7 @@ python-multipart
 httpx
 requests
 slowapi
+limits
 tenacity
 
 # AWS

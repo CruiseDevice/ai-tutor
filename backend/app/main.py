@@ -64,10 +64,16 @@ async def generic_exception_handler(request: Request, exc: Exception):
         f"Unhandled exception ({request_id}): {exc}",
         extra={"request_id": request_id},
     )
-    return JSONResponse(
+    response = JSONResponse(
         status_code=500,
         content={"detail": "Internal server error", "request_id": request_id},
     )
+    # This handler runs outside CORSMiddleware, so allowed origins must be set here.
+    origin = request.headers.get("origin")
+    if origin in settings.CORS_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+    return response
 
 
 # Include routers

@@ -1,6 +1,6 @@
 """Tests for trusted-proxy-aware IP extraction and rate limiting (Phase 1.2)."""
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 
@@ -79,6 +79,24 @@ async def test_check_rate_limit_enforces_per_ip_limit(monkeypatch):
 
     with pytest.raises(Exception) as exc_info:
         await check_rate_limit(req)
+
+    assert exc_info.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_check_rate_limit_enforces_limit_via_app_limiter(monkeypatch):
+    """With the shared slowapi limiter attached, its storage must enforce the limit."""
+    from slowapi import Limiter
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
+    req = DummyRequest(client_host="1.2.3.4")
+    req.app.state.limiter = Limiter(key_func=get_client_ip, default_limits=[])
+
+    for _ in range(3):
+        await check_rate_limit(req, limit_per_minute=3)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await check_rate_limit(req, limit_per_minute=3)
 
     assert exc_info.value.status_code == 429
 

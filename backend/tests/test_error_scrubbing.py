@@ -62,6 +62,27 @@ async def test_generic_handler_hides_runtime_details():
     assert "sensitive runtime traceback" not in body
 
 
+@pytest.mark.asyncio
+async def test_generic_handler_allows_cors_for_configured_origin(monkeypatch):
+    """The 500 is built outside CORSMiddleware, so it must carry the CORS headers itself."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "CORS_ORIGINS", ["http://localhost:3000"])
+    req = _mock_request()
+    req.headers.get.return_value = "http://localhost:3000"
+    response = await generic_exception_handler(req, RuntimeError("boom"))
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+    assert response.headers["access-control-allow-credentials"] == "true"
+
+
+@pytest.mark.asyncio
+async def test_generic_handler_omits_cors_for_unknown_origin():
+    req = _mock_request()
+    req.headers.get.return_value = "https://evil.example"
+    response = await generic_exception_handler(req, RuntimeError("boom"))
+    assert "access-control-allow-origin" not in response.headers
+
+
 def test_document_service_no_longer_imports_httpexception():
     """Verify HTTPException is gone from document_service.py imports."""
     with open("app/services/document_service.py") as f:
