@@ -48,7 +48,24 @@ def _ensure_nltk_data():
         logger.info("NLTK punkt_tab tokenizer downloaded successfully")
 
 
+def _sanitize_filename(filename: str) -> str:
+    """
+    Remove control characters, quotes, angle brackets, and unsafe whitespace
+    from a filename so it can safely be used in a Content-Disposition header
+    or stored in the database.
+    """
+    if not filename:
+        return "document.pdf"
+    # Strip CR/LF, tabs, quotes, angle brackets, and non-printable characters.
+    sanitized = re.sub(r'[\r\n\t\"\x00-\x1f\x7f<>]', '', filename)
+    # Collapse multiple spaces and trim.
+    sanitized = re.sub(r'\s+', ' ', sanitized).strip()
+    return sanitized or "document.pdf"
+
+
 class DocumentService:
+    """Service for uploading, processing, and managing PDF documents."""
+
     def __init__(self):
         # Initialize NLTK data (punkt tokenizer for sentence splitting)
         _ensure_nltk_data()
@@ -810,39 +827,11 @@ class DocumentService:
 
         return chunk_data
 
-def _sanitize_filename(filename: str) -> str:
-    """
-    Remove control characters, quotes, angle brackets, and unsafe whitespace
-    from a filename so it can safely be used in a Content-Disposition header
-    or stored in the database.
-    """
-    if not filename:
-        return "document.pdf"
-    # Strip CR/LF, tabs, quotes, angle brackets, and non-printable characters.
-    sanitized = re.sub(r'[\r\n\t\"\x00-\x1f\x7f<>]', '', filename)
-    # Collapse multiple spaces and trim.
-    sanitized = re.sub(r'\s+', ' ', sanitized).strip()
-    return sanitized or "document.pdf"
-
-
-class DocumentService:
-    """Service for uploading, processing, and managing PDF documents."""
-
     # PDF magic numbers we accept.
     ALLOWED_PDF_MAGICS = {
         b'%PDF',
         b'\x1a\x45\xdf\xa3',  # Encrypted PDF / some binary containers; kept permissive
     }
-
-    def __init__(self):
-        """Initialize S3 client and bucket name."""
-        self.s3_client = boto3.client(
-            's3',
-            region_name=settings.AWS_REGION,
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY
-        )
-        self.bucket_name = settings.S3_PDFBUCKET_NAME
 
     def _check_pdf_magic_bytes(self, content: bytes) -> bool:
         """Verify that the first bytes look like a PDF."""
