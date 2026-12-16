@@ -13,30 +13,20 @@ import {
   selectIsLoading,
   selectConversationId,
   selectSelectedModel,
+  selectAvailableModels,
+  selectModelsError,
+  selectIsLoadingModels,
+  selectLoadModels,
   selectSendMessage,
   selectSetSelectedModel,
   selectSetApiKeyStatus,
   selectHasApiKey,
   selectUseAgent,
   selectToggleAgent,
+  PROVIDER_LABELS,
 } from '@/stores/chatStore';
 import { useAnnotationsStore } from '@/stores/annotationsStore';
 import { useUIStore } from '@/stores/uiStore';
-
-const AVAILABLE_MODELS = [
-  // OpenAI
-  { id: "gpt-5.1", name: "GPT-5.1", description: "OpenAI • Smart • Most capable", provider: "openai" },
-  { id: "gpt-4o-mini", name: "GPT-4o mini", description: "OpenAI • Fast • Cost-efficient", provider: "openai" },
-
-  // Anthropic
-  { id: "claude-sonnet-5", name: "Claude Sonnet", description: "Anthropic • Smart • Balanced & capable", provider: "anthropic" },
-  { id: "claude-haiku-4-5", name: "Claude Haiku", description: "Anthropic • Fast • Lightweight", provider: "anthropic" },
-
-  // Ollama Cloud
-  { id: "glm-5.2:cloud", name: "GLM-5.2 (Ollama)", description: "Ollama Cloud • Z.ai flagship • 1M context", provider: "ollama" },
-  { id: "kimi-k2.7-code:cloud", name: "Kimi K2.7 Code (Ollama)", description: "Ollama Cloud • Moonshot • Coding-tuned", provider: "ollama" },
-  { id: "gpt-oss:20b", name: "gpt-oss:20b (Ollama)", description: "Ollama Cloud • Open-weight • Configurable", provider: "ollama" },
-]
 
 export default function ChatInterface() {
   const router = useRouter();
@@ -50,6 +40,10 @@ export default function ChatInterface() {
   const selectedModel = useChatStore(selectSelectedModel);
   const sendMessage = useChatStore(selectSendMessage);
   const setSelectedModel = useChatStore(selectSetSelectedModel);
+  const availableModels = useChatStore(selectAvailableModels);
+  const modelsError = useChatStore(selectModelsError);
+  const isLoadingModels = useChatStore(selectIsLoadingModels);
+  const loadModels = useChatStore(selectLoadModels);
   const setApiKeyStatus = useChatStore(selectSetApiKeyStatus);
   const hasApiKey = useChatStore(selectHasApiKey);
   const useAgent = useChatStore(selectUseAgent);
@@ -103,6 +97,11 @@ export default function ChatInterface() {
     };
     checkApiKey();
   }, [setApiKeyStatus]);
+
+  // The list depends on which provider keys are saved, so it is refreshed on every mount.
+  useEffect(() => {
+    void loadModels();
+  }, [loadModels]);
 
   // Clear error after 5 seconds
   useEffect(() => {
@@ -219,6 +218,11 @@ export default function ChatInterface() {
       return;
     }
 
+    if (!selectedModel) {
+      setError(modelsError ?? 'No models are available. Add an API key in settings to continue chatting.');
+      return;
+    }
+
     const messageToSend = inputMessage;
     setInputMessage('');
     // Reset height
@@ -264,11 +268,13 @@ export default function ChatInterface() {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
+        if (visibleModels.length === 0) break;
         const nextIndex = currentIndex < visibleModels.length - 1 ? currentIndex + 1 : 0;
         selectModel(visibleModels[nextIndex].id);
         break;
       case 'ArrowUp':
         e.preventDefault();
+        if (visibleModels.length === 0) break;
         const prevIndex = currentIndex > 0 ? currentIndex - 1 : visibleModels.length - 1;
         selectModel(visibleModels[prevIndex].id);
         break;
@@ -288,15 +294,14 @@ export default function ChatInterface() {
   }
 
   const getSelectedModelName = () => {
-    const model = AVAILABLE_MODELS.find(m => m.id === selectedModel);
-    return model ? model.name : 'Select Model';
+    if (selectedModel) return selectedModel;
+    return isLoadingModels ? 'Loading…' : 'No models available';
   }
 
-  const filteredModels = AVAILABLE_MODELS.filter(model =>
-    model.name.toLowerCase().includes(modelSearchQuery.toLowerCase()) ||
-    model.id.toLowerCase().includes(modelSearchQuery.toLowerCase()) ||
-    model.description.toLowerCase().includes(modelSearchQuery.toLowerCase())
-  );
+  const filteredModels = availableModels.filter(model => {
+    const query = modelSearchQuery.toLowerCase();
+    return model.id.toLowerCase().includes(query) || model.provider.toLowerCase().includes(query);
+  });
 
   // Click outside to close model menu
   useEffect(() => {
@@ -392,9 +397,13 @@ export default function ChatInterface() {
                   onKeyDown={handleModelMenuKeyDown}
                   className="overflow-y-auto p-1.5 flex-1 scrollbar-thin"
                 >
-                  {filteredModels.length === 0 ? (
+                  {isLoadingModels ? (
+                    <div className="px-3 py-8 text-center text-xs text-subtle">Loading models…</div>
+                  ) : filteredModels.length === 0 ? (
                     <div className="px-3 py-8 text-center text-xs text-subtle">
-                      No models found matching &quot;{modelSearchQuery}&quot;
+                      {availableModels.length === 0
+                        ? 'No models available. Add an API key in Settings.'
+                        : `No models found matching "${modelSearchQuery}"`}
                     </div>
                   ) : (
                     filteredModels.map(model => (
@@ -410,16 +419,20 @@ export default function ChatInterface() {
                         }`}
                       >
                         <span className="text-sm font-medium flex items-center gap-2">
-                          {model.name}
+                          {model.id}
                           {selectedModel === model.id && (
                             <span className="text-accent text-[10px]">●</span>
                           )}
                         </span>
-                        <span className="font-mono text-[10px] text-faint">{model.description}</span>
+                        <span className="font-mono text-[10px] text-faint">{PROVIDER_LABELS[model.provider] ?? model.provider}</span>
                       </button>
                     ))
                   )}
                 </div>
+
+                {modelsError && (
+                  <p className="px-3 py-2 text-xs text-subtle border-t border-hair">{modelsError}</p>
+                )}
               </div>
               )}
             </div>

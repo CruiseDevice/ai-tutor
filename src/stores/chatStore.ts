@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { conversationApi, chatApi, getPDFProxyUrl } from '../lib/api-client';
+import type { AvailableModel } from '../lib/api-client';
 import { StreamBatcher } from './utils/StreamBatcher';
 import { listenForCrossTabChanges, broadcastConversationChange } from './utils/crossTabSync';
 import { useAnnotationsStore } from './annotationsStore';
@@ -17,7 +18,10 @@ interface ChatState {
   error: string | null;
   workflowSteps: WorkflowStep[];
   showWorkflow: boolean;
-  selectedModel: string;
+  selectedModel: string | null;
+  availableModels: AvailableModel[];
+  modelsError: string | null;
+  isLoadingModels: boolean;
   hasApiKey: boolean;
   useAgent: boolean;
 
@@ -33,16 +37,32 @@ interface ChatState {
   setWorkflow: (steps: WorkflowStep[]) => void;
   updateWorkflowStep: (node: string, status: WorkflowStep['status'], data?: Record<string, unknown>) => void;
   toggleWorkflow: (show: boolean) => void;
-  setSelectedModel: (model: string) => void;
+  setSelectedModel: (model: string | null) => void;
   setApiKeyStatus: (hasKey: boolean) => void;
   toggleAgent: () => void;
   clearChat: () => void;
 
   // Async Actions (thunks)
+  loadModels: () => Promise<void>;
   loadConversation: (id: string) => Promise<void>;
   createConversation: (documentId: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
+}
+
+export const PROVIDER_LABELS: Record<string, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  ollama: 'Ollama Cloud',
+};
+
+// One sentence naming each provider whose model list could not be loaded.
+function describeModelErrors(errors: Record<string, string>): string | null {
+  const parts = Object.entries(errors).map(([provider, code]) => {
+    const label = PROVIDER_LABELS[provider] ?? provider;
+    return code === 'invalid_key' ? `${label} rejected the saved key` : `${label} could not be reached`;
+  });
+  return parts.length ? `Could not load models: ${parts.join('; ')}.` : null;
 }
 
 export const useChatStore = create<ChatState>()(
@@ -57,7 +77,10 @@ export const useChatStore = create<ChatState>()(
       error: null,
       workflowSteps: [],
       showWorkflow: false,
-      selectedModel: 'gpt-5.1',
+      selectedModel: null,
+      availableModels: [],
+      modelsError: null,
+      isLoadingModels: false,
       hasApiKey: false,
       useAgent: true,
 
@@ -157,9 +180,30 @@ export const useChatStore = create<ChatState>()(
         }
       },
 
+      loadModels: async () => {
+        set({ isLoadingModels: true });
+        try {
+          const { models, errors } = await chatApi.listModels();
+          set((state) => ({
+            availableModels: models,
+            modelsError: describeModelErrors(errors),
+            // Keep the user's choice while it is still offered; otherwise take the first model.
+            selectedModel: models.some(m => m.id === state.selectedModel) ? state.selectedModel : (models[0]?.id ?? null),
+          }));
+        } catch {
+          set({
+            availableModels: [],
+            modelsError: 'Could not load models. Please try again.',
+            selectedModel: null,
+          });
+        } finally {
+          set({ isLoadingModels: false });
+        }
+      },
+
       sendMessage: async (content) => {
-        const { conversationId, documentId, selectedModel, useAgent } = get();
-        if (!conversationId || !documentId) return;
+        const { conversationId, documentId, selectedModel, availableModels, useAgent } = get();
+        if (!conversationId || !documentId || !selectedModel) return;
 
         // Add user message optimistically
         const userMsgId = `temp-user-${Date.now()}`;
@@ -199,6 +243,7 @@ export const useChatStore = create<ChatState>()(
             documentId,
             content,
             selectedModel,
+            availableModels.find(m => m.id === selectedModel)?.provider,
             useAgent,
             // onChunk - batch updates for performance
             (chunk) => {
@@ -296,6 +341,9 @@ export const selectIsLoading = (state: ChatState) => state.isLoading;
 export const selectConversationId = (state: ChatState) => state.conversationId;
 export const selectHasApiKey = (state: ChatState) => state.hasApiKey;
 export const selectSelectedModel = (state: ChatState) => state.selectedModel;
+export const selectAvailableModels = (state: ChatState) => state.availableModels;
+export const selectModelsError = (state: ChatState) => state.modelsError;
+export const selectIsLoadingModels = (state: ChatState) => state.isLoadingModels;
 export const selectUseAgent = (state: ChatState) => state.useAgent;
 export const selectWorkflowSteps = (state: ChatState) => state.workflowSteps;
 export const selectShowWorkflow = (state: ChatState) => state.showWorkflow;
@@ -303,5 +351,6 @@ export const selectShowWorkflow = (state: ChatState) => state.showWorkflow;
 // Action selectors - memoized for stable references
 export const selectSendMessage = (state: ChatState) => state.sendMessage;
 export const selectSetSelectedModel = (state: ChatState) => state.setSelectedModel;
+export const selectLoadModels = (state: ChatState) => state.loadModels;
 export const selectSetApiKeyStatus = (state: ChatState) => state.setApiKeyStatus;
 export const selectToggleAgent = (state: ChatState) => state.toggleAgent;

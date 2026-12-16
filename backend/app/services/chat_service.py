@@ -33,9 +33,9 @@ class ChatService:
     def __init__(self):
         self.embedding_service = get_embedding_service()
 
-    def _resolve_provider_for_model(self, model: str) -> Provider:
+    def _resolve_provider_for_model(self, model: str, hint: str | None = None) -> Provider:
         """Resolve the LLM provider for a chat model id."""
-        return resolve_provider(model)
+        return resolve_provider(model, hint)
 
     def _get_llm_client(
         self,
@@ -2164,7 +2164,8 @@ Respond with ONLY a JSON object in this exact format:
         conversation_id: str,
         document_id: str,
         model: str = "gpt-4",
-        use_agent: bool = False
+        use_agent: bool = False,
+        provider_hint: str | None = None
     ) -> Dict:
         """
         Generate a chat response using OpenAI with RAG.
@@ -2189,13 +2190,14 @@ Respond with ONLY a JSON object in this exact format:
                 content=content,
                 conversation_id=conversation_id,
                 document_id=document_id,
-                model=model
+                model=model,
+                provider_hint=provider_hint
             )
 
         # Linear pipeline (existing implementation)
         try:
             # Get decrypted API key for the resolved provider
-            provider = self._resolve_provider_for_model(model)
+            provider = self._resolve_provider_for_model(model, provider_hint)
             api_key = user.get_decrypted_key(provider.value)
             if not api_key:
                 logger.error(f"User {user.id} has no {provider.value} API key configured")
@@ -2267,7 +2269,7 @@ Respond with ONLY a JSON object in this exact format:
                     }
 
             # Initialize LLM client (provider resolved from the selected model)
-            provider = self._resolve_provider_for_model(model)
+            provider = self._resolve_provider_for_model(model, provider_hint)
             client = get_llm_client(provider, api_key)
 
             # Get configuration
@@ -2621,7 +2623,8 @@ say you don't have enough information from the document and suggest looking at o
         content: str,
         conversation_id: str,
         document_id: str,
-        model: str = "gpt-4"
+        model: str = "gpt-4",
+        provider_hint: str | None = None
     ) -> Dict:
         """
         Generate a chat response using the LangGraph agent workflow.
@@ -2653,12 +2656,13 @@ say you don't have enough information from the document and suggest looking at o
                 content=content,
                 conversation_id=conversation_id,
                 document_id=document_id,
-                model=model
+                model=model,
+                provider_hint=provider_hint
             )
 
         try:
             # Get decrypted API key for the resolved provider
-            provider = self._resolve_provider_for_model(model)
+            provider = self._resolve_provider_for_model(model, provider_hint)
             api_key = user.get_decrypted_key(provider.value)
             if not api_key:
                 logger.error(f"User {user.id} has no {provider.value} API key configured")
@@ -2680,7 +2684,8 @@ say you don't have enough information from the document and suggest looking at o
                 user_id=str(user.id),
                 db_session=db,
                 user_api_key=api_key,
-                model=model
+                model=model,
+                provider=provider
             )
 
             # Extract data from agent response
@@ -2794,7 +2799,8 @@ say you don't have enough information from the document and suggest looking at o
                 content=content,
                 conversation_id=conversation_id,
                 document_id=document_id,
-                model=model
+                model=model,
+                provider_hint=provider_hint
             )
 
     async def generate_chat_response_stream_with_agent(
@@ -2804,7 +2810,8 @@ say you don't have enough information from the document and suggest looking at o
         content: str,
         conversation_id: str,
         document_id: str,
-        model: str = "gpt-4"
+        model: str = "gpt-4",
+        provider_hint: str | None = None
     ) -> AsyncGenerator:
         """
         Generate a streaming chat response using the LangGraph agent workflow.
@@ -2836,14 +2843,15 @@ say you don't have enough information from the document and suggest looking at o
                 content=content,
                 conversation_id=conversation_id,
                 document_id=document_id,
-                model=model
+                model=model,
+                provider_hint=provider_hint
             ):
                 yield chunk
             return
 
         try:
             # Get decrypted API key for the resolved provider
-            provider = self._resolve_provider_for_model(model)
+            provider = self._resolve_provider_for_model(model, provider_hint)
             api_key = user.get_decrypted_key(provider.value)
             if not api_key:
                 logger.error(f"User {user.id} has no {provider.value} API key configured")
@@ -2870,7 +2878,8 @@ say you don't have enough information from the document and suggest looking at o
                 user_id=str(user.id),
                 db_session=db,
                 user_api_key=api_key,
-                model=model
+                model=model,
+                provider=provider
             ):
                 # Forward agent events to client
                 yield event_data
@@ -2978,7 +2987,8 @@ say you don't have enough information from the document and suggest looking at o
                 content=content,
                 conversation_id=conversation_id,
                 document_id=document_id,
-                model=model
+                model=model,
+                provider_hint=provider_hint
             ):
                 yield chunk
 
@@ -2989,7 +2999,8 @@ say you don't have enough information from the document and suggest looking at o
         content: str,
         conversation_id: str,
         document_id: str,
-        model: str = "gpt-4"
+        model: str = "gpt-4",
+        provider_hint: str | None = None
     ) -> AsyncGenerator[str, None]:
         """
         Generate a streaming chat response using OpenAI with RAG.
@@ -3000,7 +3011,7 @@ say you don't have enough information from the document and suggest looking at o
 
         try:
             # Get decrypted API key for the resolved provider
-            provider = self._resolve_provider_for_model(model)
+            provider = self._resolve_provider_for_model(model, provider_hint)
             api_key = user.get_decrypted_key(provider.value)
             if not api_key:
                 logger.error(f"User {user.id} has no {provider.value} API key configured")
@@ -3078,7 +3089,7 @@ say you don't have enough information from the document and suggest looking at o
                     return
 
             # Initialize LLM client (provider resolved from the selected model)
-            provider = self._resolve_provider_for_model(model)
+            provider = self._resolve_provider_for_model(model, provider_hint)
             client = get_llm_client(provider, api_key)
 
             # Get configuration

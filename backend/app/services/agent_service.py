@@ -679,7 +679,8 @@ Output (JSON array only):"""
         user_id: str,
         db_session: Session,
         user_api_key: str,
-        model: Optional[str] = None
+        model: Optional[str] = None,
+        provider: Optional[Provider] = None
     ) -> Dict:
         """
         Main entry point for agent-based query processing.
@@ -692,6 +693,7 @@ Output (JSON array only):"""
             db_session: Database session
             user_api_key: User's API key (provider-resolved)
             model: User-selected chat model id (None → provider smart default)
+            provider: Provider resolved by the caller for the selected model
 
         Returns:
             Dict matching ChatResponse schema with metadata
@@ -700,7 +702,7 @@ Output (JSON array only):"""
             Exception: If workflow execution fails (should be caught by caller for fallback)
         """
         logger.info(f"[Agent] Processing query: {user_query[:100]}")
-        provider = resolve_provider(model) if model else Provider.OPENAI
+        provider = provider or (resolve_provider(model) if model else Provider.OPENAI)
 
         # Initialize state
         initial_state: AgentState = {
@@ -757,7 +759,8 @@ Output (JSON array only):"""
         user_id: str,
         db_session: Session,
         user_api_key: str,
-        model: Optional[str] = None
+        model: Optional[str] = None,
+        provider: Optional[Provider] = None
     ) -> AsyncGenerator[str, None]:
         """
         Stream agent workflow execution with intermediate step updates.
@@ -773,6 +776,7 @@ Output (JSON array only):"""
             db_session: Database session
             user_api_key: User's API key (provider-resolved)
             model: User-selected chat model id (None → provider smart default)
+            provider: Provider resolved by the caller for the selected model
 
         Yields:
             str: JSON-encoded Server-Sent Events (SSE) with step updates
@@ -788,7 +792,7 @@ Output (JSON array only):"""
         import json
 
         logger.info(f"[Agent Stream] Starting streaming workflow for query: {user_query[:100]}")
-        provider = resolve_provider(model) if model else Provider.OPENAI
+        provider = provider or (resolve_provider(model) if model else Provider.OPENAI)
 
         # Initialize state (same as process_query)
         initial_state: AgentState = {

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Literal
 from datetime import datetime
 
 
@@ -11,6 +11,7 @@ class MessageCreate(MessageBase):
     conversation_id: str
     document_id: str
     model: Optional[str] = None  # User-selected model; provider resolved server-side
+    provider: Optional[Literal["openai", "anthropic", "ollama"]] = None  # For model ids outside the built-in catalog
     use_agent: Optional[bool] = False  # Enable LangGraph agent workflow (default: False)
 
 

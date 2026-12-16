@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 import logging
 import uuid
 from .config import settings
-from .api import auth, documents, chat, conversations, user, config, admin
+from .api import auth, documents, chat, conversations, user, config, admin, models
 from .core.rate_limiting import setup_rate_limiting
 from .core.exceptions import StudyFetchError
 from .database import app_lifespan
@@ -84,6 +84,7 @@ app.include_router(conversations.router)
 app.include_router(user.router)
 app.include_router(config.router)
 app.include_router(admin.router)
+app.include_router(models.router)
 
 
 @app.get("/")
